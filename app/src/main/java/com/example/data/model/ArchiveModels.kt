@@ -12,8 +12,33 @@ data class ArchiveMetadataResponse(
     @Json(name = "dir") val dir: String? = null,
     @Json(name = "server") val server: String? = null,
     @Json(name = "item_size") val itemSize: Long? = null,
+    @Json(name = "files_count") val filesCount: Int? = null,
+    @Json(name = "is_dark") val isDark: Boolean? = null,
     @Json(name = "metadata") val metadata: ArchiveItemMetadata? = null,
     @Json(name = "files") val files: List<ArchiveFileItem>? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class ArchiveFilesSubresourceResponse(
+    @Json(name = "result") val result: List<ArchiveFileItem>? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class ArchiveSearchResponse(
+    @Json(name = "response") val response: ArchiveSearchBody? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class ArchiveSearchBody(
+    @Json(name = "numFound") val numFound: Int? = null,
+    @Json(name = "docs") val docs: List<ArchiveSearchDoc>? = null
+)
+
+@JsonClass(generateAdapter = true)
+data class ArchiveSearchDoc(
+    @Json(name = "identifier") val identifier: String? = null,
+    @Json(name = "title") val title: String? = null,
+    @Json(name = "mediatype") val mediaType: String? = null
 )
 
 @JsonClass(generateAdapter = true)
@@ -61,16 +86,55 @@ data class ArchiveItemMetadata(
 data class ArchiveFileItem(
     @Json(name = "name") val name: String,
     @Json(name = "source") val source: String? = null,
-    @Json(name = "format") val format: String? = null,
-    @Json(name = "title") val title: String? = null,
-    @Json(name = "creator") val creator: String? = null,
-    @Json(name = "size") val size: String? = null,
-    @Json(name = "length") val length: String? = null,
-    @Json(name = "bitrate") val bitrate: String? = null,
-    @Json(name = "mtime") val mtime: String? = null,
+    @Json(name = "format") val format: Any? = null,
+    @Json(name = "title") val title: Any? = null,
+    @Json(name = "creator") val creator: Any? = null,
+    @Json(name = "size") val size: Any? = null,
+    @Json(name = "length") val length: Any? = null,
+    @Json(name = "bitrate") val bitrate: Any? = null,
+    @Json(name = "mtime") val mtime: Any? = null,
     @Json(name = "md5") val md5: String? = null,
     @Json(name = "sha1") val sha1: String? = null
-)
+) {
+    val formatText: String?
+        get() = coerceToString(format)
+
+    val titleText: String?
+        get() = coerceToString(title)
+
+    val sizeLong: Long?
+        get() = when (size) {
+            is Number -> size.toLong()
+            is String -> size.trim().toLongOrNull()
+            else -> null
+        }
+
+    val lengthSeconds: Double?
+        get() = when (length) {
+            is Number -> length.toDouble()
+            is String -> parseDurationString(length)
+            else -> null
+        }
+
+    private fun coerceToString(value: Any?): String? = when (value) {
+        is String -> value.takeIf { it.isNotBlank() }
+        is Number -> value.toString()
+        is List<*> -> value.filterNotNull().joinToString(", ").takeIf { it.isNotBlank() }
+        else -> null
+    }
+
+    private fun parseDurationString(raw: String): Double? {
+        val trimmed = raw.trim()
+        trimmed.toDoubleOrNull()?.let { return it }
+        // Support HH:MM:SS or MM:SS formats returned by some Archive.org items
+        val parts = trimmed.split(':').mapNotNull { it.toDoubleOrNull() }
+        return when (parts.size) {
+            2 -> parts[0] * 60.0 + parts[1]
+            3 -> parts[0] * 3600.0 + parts[1] * 60.0 + parts[2]
+            else -> null
+        }
+    }
+}
 
 enum class FileCategory(val label: String) {
     ALL("All Files"),

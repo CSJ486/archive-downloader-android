@@ -23,6 +23,9 @@ An Android application built with Kotlin and Jetpack Compose for browsing, previ
 ## Building & Testing Locally
 
 ```bash
+# Run Android Lint & static analysis
+gradle :app:lintDebug
+
 # Run unit and Robolectric tests
 gradle :app:testDebugUnitTest
 
@@ -35,7 +38,7 @@ gradle :app:assembleRelease
 
 ## GitHub Actions APK Workflow
 
-The workflow at `.github/workflows/build.yml` runs unit tests and builds both APK variants on every push, pull request, or manual dispatch, producing:
+The workflow at `.github/workflows/build.yml` runs independent parallel jobs for linting/static analysis (`:app:lintDebug`), unit & Robolectric tests (`:app:testDebugUnitTest`), and Debug/Release APK builds on every push, pull request, or manual dispatch—so test failures do not block lint checks or APK artifacts—producing:
 
 - `apk-debug.apk`
 - `apk-release.apk`

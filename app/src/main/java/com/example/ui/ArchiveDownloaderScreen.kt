@@ -2,9 +2,11 @@ package com.example.ui
 
 import android.Manifest
 import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -89,6 +91,7 @@ import com.example.ui.components.FileListHeader
 import com.example.ui.components.ItemHeaderCard
 import com.example.ui.components.MediaPreviewContainer
 import com.example.ui.theme.AppThemeMode
+import com.example.util.ArchiveUrlParser
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -692,11 +695,36 @@ fun ArchiveDownloaderScreen(
                             )
                             Spacer(modifier = Modifier.height(24.dp))
                             state.attemptedInput?.let { retryQuery ->
-                                Button(
-                                    onClick = { viewModel.loadItem(retryQuery) },
-                                    shape = RoundedCornerShape(12.dp)
+                                val parsedId = ArchiveUrlParser.extractIdentifier(retryQuery)
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("Retry")
+                                    Button(
+                                        onClick = { viewModel.loadItem(retryQuery) },
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.testTag("retry_load_button")
+                                    ) {
+                                        Text("Retry")
+                                    }
+                                    if (!parsedId.isNullOrBlank()) {
+                                        OutlinedButton(
+                                            onClick = {
+                                                val pageUrl = ArchiveUrlParser.buildItemDetailsUrl(parsedId)
+                                                runCatching {
+                                                    CustomTabsIntent.Builder().build().launchUrl(context, Uri.parse(pageUrl))
+                                                }.onFailure {
+                                                    runCatching {
+                                                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(pageUrl)))
+                                                    }
+                                                }
+                                            },
+                                            shape = RoundedCornerShape(12.dp),
+                                            modifier = Modifier.testTag("open_archive_browser_button")
+                                        ) {
+                                            Text("Open on Archive.org")
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -782,9 +810,17 @@ fun ArchiveDownloaderScreen(
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                                 textAlign = TextAlign.Center
                                             )
-                                            if (state.allFiles.isNotEmpty() &&
-                                                (state.searchQuery.isNotBlank() || state.activeCategory != com.example.data.model.FileCategory.ALL)
-                                            ) {
+                                            if (state.allFiles.isEmpty()) {
+                                                state.metadata.identifier?.let { itemId ->
+                                                    OutlinedButton(
+                                                        onClick = { viewModel.loadItem(itemId) },
+                                                        shape = RoundedCornerShape(12.dp),
+                                                        modifier = Modifier.testTag("retry_empty_files_button")
+                                                    ) {
+                                                        Text("Retry Fetch")
+                                                    }
+                                                }
+                                            } else if (state.searchQuery.isNotBlank() || state.activeCategory != com.example.data.model.FileCategory.ALL) {
                                                 OutlinedButton(
                                                     onClick = { viewModel.resetFileFilters() },
                                                     shape = RoundedCornerShape(12.dp),

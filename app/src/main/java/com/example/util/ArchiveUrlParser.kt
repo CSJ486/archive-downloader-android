@@ -12,7 +12,7 @@ data class ArchiveInputValidation(
 
 object ArchiveUrlParser {
 
-    private val IDENTIFIER_REGEX = Regex("""^[a-zA-Z0-9][a-zA-Z0-9_.\-]{1,120}$""")
+    private val IDENTIFIER_REGEX = Regex("""^[a-zA-Z0-9_@][a-zA-Z0-9_.\-@+]{1,150}$""")
     private val KNOWN_PREFIXES = setOf("details", "download", "embed", "stream", "metadata")
 
     /**
@@ -64,10 +64,15 @@ object ArchiveUrlParser {
         val uri = try {
             URI(normalizedUrl)
         } catch (_: Exception) {
-            return ArchiveInputValidation(
-                isValid = false,
-                errorMessage = "Malformed URL. Example: https://archive.org/details/night_of_the_living_dead"
-            )
+            // Retry without raw query/fragment in case of unencoded brackets (e.g. ?and[]=...)
+            try {
+                URI(normalizedUrl.substringBefore('?').substringBefore('#'))
+            } catch (_: Exception) {
+                return ArchiveInputValidation(
+                    isValid = false,
+                    errorMessage = "Malformed URL. Example: https://archive.org/details/night_of_the_living_dead"
+                )
+            }
         }
 
         val scheme = uri.scheme?.lowercase(Locale.ROOT)
@@ -148,11 +153,16 @@ object ArchiveUrlParser {
 
     private fun sanitizeIdentifier(raw: String): String? {
         val clean = raw.substringBefore('?').substringBefore('#').trim()
+        if (clean.contains("..")) return null
         return if (IDENTIFIER_REGEX.matches(clean)) clean else null
     }
 
     fun buildDirectDownloadUrl(identifier: String, fileName: String): String {
-        return "https://archive.org/download/$identifier/$fileName"
+        val cleanName = fileName.trimStart('/')
+        val encodedPath = cleanName.split('/').joinToString("/") { segment ->
+            java.net.URLEncoder.encode(segment, "UTF-8").replace("+", "%20")
+        }
+        return "https://archive.org/download/$identifier/$encodedPath"
     }
 
     fun buildWebReaderUrl(identifier: String): String {
