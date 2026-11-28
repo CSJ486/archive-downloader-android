@@ -1,0 +1,6 @@
+{
+  "name": "Archive Downloader",
+  "description": "Stream media previews and download files and ZIP archives from the Internet Archive with real-time progress tracking.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
